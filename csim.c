@@ -60,6 +60,51 @@ static void access_cache(uint64_t addr)
 {
     (void)addr;
     (void)tick;
+
+    tick++;
+
+    uint64_t idx,tag;
+    if (s == 0 || b == 64) idx = 0;
+    else idx = (addr >> b) & (((uint64_t)1 << s) - 1);
+    if (s + b == 64) tag = 0;
+    else tag = addr >> (s + b);
+
+    uint64_t min_t = UINT64_MAX;
+    uint64_t to_be_evicted = -1;
+    for(uint64_t i=0;i<E;i++){
+        uint64_t j = idx*E + i;
+        if(cache[j].valid == 1){
+            if(cache[j].last_used < min_t){
+                min_t = cache[j].last_used;
+                to_be_evicted = j;
+            }else;
+            if(cache[j].tag == tag){
+                hits++;
+                if(verbose == 1) printf(" hit");
+                cache[j].last_used = tick;
+                break;
+            }else{
+                //this set has been all occupied.
+                if(i == E-1){
+                    misses++;
+                    if(verbose == 1) printf(" miss");
+                    evictions++;
+                    if(verbose == 1) printf(" eviction");
+                    cache[to_be_evicted].tag = tag;
+                    cache[to_be_evicted].last_used = tick;
+                    break;
+                }
+            }
+        }else{
+            misses++;
+            if(verbose == 1) printf(" miss");
+            cache[j].valid = 1;
+            cache[j].tag = tag;
+            cache[j].last_used = tick;
+            break;
+        }
+    }
+    return;
 }
 
 /* replay - run every data access in the trace through the cache */

@@ -22,6 +22,52 @@ int is_mul(int M, int N, int A[N][M], int B[M][N], int C[N][N]);
 char mul_submit_desc[] = "Multiply submission";
 void mul_submit(int M, int N, int A[N][M], int B[M][N], int C[N][N])
 {
+    int acc[8];        /* 8 ints: accumulators for row i0          */
+    int a;             /* 1 int : A[i0+r][k], loaded once per (r,k) */
+    int sj0;           /* 1 int : scratch column in row i0 + 2      */
+    int nj;            /* 1 int : columns in this 8-wide tile       */
+    int use_scratch;   /* 1 int : is row i0 + 1 kept in the scratch */
+
+    for (int i0 = 0; i0 < N; i0 += 2) {
+        for (int j0 = 0; j0 < N; j0 += 8) {
+            nj = N - j0 < 8 ? N - j0 : 8;
+            use_scratch = (i0 + 2 < N) && (N >= 8);
+            sj0 = use_scratch ? ((j0 / 8 + 1) % (N / 8)) * 8 : j0;
+
+            for (int j = 0; j < 8; j++)
+                acc[j] = 0;
+            if (use_scratch)
+                for (int j = 0; j < nj; j++)
+                    C[i0 + 2][sj0 + j] = 0;
+
+            for (int k = 0; k < M; k++) {
+                a = A[i0][k];
+                for (int j = 0; j < nj; j++)
+                    acc[j] += a * B[k][j0 + j];
+
+                if (i0 + 1 < N) {
+                    a = A[i0 + 1][k];
+                    if (use_scratch) {
+                        for (int j = 0; j < nj; j++)
+                            C[i0 + 2][sj0 + j] += a * B[k][j0 + j];
+                    } else if (k == 0) {
+                        for (int j = 0; j < nj; j++)
+                            C[i0 + 1][j0 + j] = a * B[k][j0 + j];
+                    } else {
+                        for (int j = 0; j < nj; j++)
+                            C[i0 + 1][j0 + j] += a * B[k][j0 + j];
+                    }
+                }
+            }
+
+            for (int j = 0; j < nj; j++)
+                C[i0][j0 + j] = acc[j];
+            if (use_scratch)
+                for (int j = 0; j < nj; j++)
+                    C[i0 + 1][j0 + j] = C[i0 + 2][sj0 + j];
+        }
+    }
+    return;
 }
 
 /*
